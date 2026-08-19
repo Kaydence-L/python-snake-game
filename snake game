@@ -1,0 +1,299 @@
+# learn python project
+import turtle
+import time
+import random
+
+delay = 0.1
+GRID_SIZE = 20
+GRID_LIMIT = 300
+PLAY_LIMIT = GRID_LIMIT - GRID_SIZE
+GRID_OFFSET = GRID_SIZE // 2
+SCORE_FONT = ("Fixedsys", 24, "bold")
+paused = False
+next_direction = "stop"
+
+# helper to place objects in the center of grid cells
+def random_grid_pos():
+    return random.choice(range(-PLAY_LIMIT + GRID_OFFSET, PLAY_LIMIT - GRID_OFFSET + 1, GRID_SIZE))
+
+# helper to place food on an empty grid cell
+def get_occupied_positions():
+    occupied = {(round(head.xcor()), round(head.ycor()))}
+    occupied.update((round(seg.xcor()), round(seg.ycor())) for seg in segments)
+    return occupied
+
+
+def random_food_pos(occupied):
+    all_cells = [
+        (x, y)
+        for x in range(-PLAY_LIMIT + GRID_OFFSET, PLAY_LIMIT - GRID_OFFSET + 1, GRID_SIZE)
+        for y in range(-PLAY_LIMIT + GRID_OFFSET, PLAY_LIMIT - GRID_OFFSET + 1, GRID_SIZE)
+        if (x, y) not in occupied
+    ]
+    return random.choice(all_cells)
+
+# Score
+score = 0
+high_score = 0
+
+# setup screen
+wn = turtle.Screen()
+wn.title("Snake Game by Kayde")
+wn.bgcolor("black")
+wn.setup(width=650,height=850)
+wn.tracer(0)
+
+# play area border
+border = turtle.Turtle()
+border.speed(0)
+border.color("white")
+border.penup()
+border.hideturtle()
+corner_radius = 20
+border.pensize(6)
+border.goto(-300 + corner_radius, -300)
+border.setheading(0)
+border.pendown()
+border.forward(600 - corner_radius * 2)
+border.circle(corner_radius, 90)
+border.forward(600 - corner_radius * 2)
+border.circle(corner_radius, 90)
+border.forward(600 - corner_radius * 2)
+border.circle(corner_radius, 90)
+border.forward(600 - corner_radius * 2)
+border.circle(corner_radius, 90)
+border.penup()
+
+# snake head
+head=turtle.Turtle()
+head.speed(0)
+head.shape("square")
+head.shapesize(stretch_wid=0.9,stretch_len=0.9)
+head.color("#E74A91")
+head.penup()
+head.goto(GRID_OFFSET, GRID_OFFSET)
+head.direction = "stop"
+
+segments = []
+
+# snake food
+food=turtle.Turtle()
+food.speed(0)
+food.shape("square")
+food.shapesize(stretch_wid=0.9,stretch_len=0.9)
+food.color("#4ACAE7")
+food.penup()
+food.goto(*random_food_pos(get_occupied_positions()))
+
+
+# score text
+pen = turtle.Turtle()
+pen.speed(0)
+pen.shape("square")
+pen.color("white")
+pen.penup()
+pen.hideturtle()
+pen.goto(0,320)
+pen.write("Score:0 High Score:0",align="center",font=SCORE_FONT)
+
+pause_msg = turtle.Turtle()
+pause_msg.speed(0)
+pause_msg.color("white")
+pause_msg.penup()
+pause_msg.hideturtle()
+pause_msg.goto(0,0)
+
+# functions
+def set_direction(direction):
+    global next_direction
+    opposite = {"up": "down", "down": "up", "left": "right", "right": "left"}
+    if head.direction == "stop" or direction != opposite.get(head.direction):
+        next_direction = direction
+
+
+def go_up():
+    set_direction("up")
+
+
+def go_down():
+    set_direction("down")
+
+def go_left():
+    set_direction("left")
+
+def go_right():
+    set_direction("right")
+
+
+def toggle_pause():
+    global paused
+    paused = not paused
+    pause_msg.clear()
+    if paused:
+        pause_msg.write("PAUSED", align="center", font=("Fixedsys", 24, "bold"))
+
+
+def move():
+    global next_direction
+    if next_direction != "stop":
+        opposite = {"up": "down", "down": "up", "left": "right", "right": "left"}
+        if head.direction == "stop" or next_direction != opposite.get(head.direction):
+            head.direction = next_direction
+        next_direction = "stop"
+
+    if head.direction == "up":
+        y = head.ycor() + GRID_SIZE
+        if y > PLAY_LIMIT:
+            reset_after_border_hit()
+            return
+        head.sety(y)
+
+    if head.direction == "down":
+        y = head.ycor() - GRID_SIZE
+        if y < -PLAY_LIMIT:
+            reset_after_border_hit()
+            return
+        head.sety(y)
+
+    if head.direction == "left":
+        x = head.xcor() - GRID_SIZE
+        if x < -PLAY_LIMIT:
+            reset_after_border_hit()
+            return
+        head.setx(x)
+
+    if head.direction == "right":
+        x = head.xcor() + GRID_SIZE
+        if x > PLAY_LIMIT:
+            reset_after_border_hit()
+            return
+        head.setx(x)
+
+# reset helper for hitting the border
+def reset_after_border_hit():
+    time.sleep(1)
+    head.goto(GRID_OFFSET, GRID_OFFSET)
+    head.direction = "stop"
+    for segment in segments:
+        segment.goto(1000,1000)
+    segments.clear()
+    global score, delay
+    score = 0
+    delay = 0.1
+    pen.clear()
+    pen.write("Score:{} High Score:{}".format(score, high_score), align="center",font=SCORE_FONT)
+
+
+# keyboard bindings
+wn.listen()
+wn.onkeypress(go_up,"Up")
+wn.onkeypress(go_down,"Down")
+wn.onkeypress(go_left,"Left")
+wn.onkeypress(go_right,"Right")
+wn.onkeypress(go_up,"w")
+wn.onkeypress(go_down,"s")
+wn.onkeypress(go_left,"a")
+wn.onkeypress(go_right,"d")
+wn.onkeypress(toggle_pause,"space")
+
+
+# main game loop
+while True:
+    wn.update()
+
+    if paused:
+        time.sleep(0.05)
+        continue
+
+    # check for a collision with the border
+    if head.xcor()>300 or head.xcor()<-300 or head.ycor()>300 or head.ycor()<-300:
+        wn.update()
+        time.sleep(1)
+        head.goto(GRID_OFFSET, GRID_OFFSET)
+        head.direction = "stop"
+        
+        
+        # Hide the segments
+        for segment in segments:
+            segment.goto(1000,1000)
+        
+        # clear the segments list 
+        segments.clear()
+
+        # Reset the Score 
+        score = 0
+
+        # Reset delay
+        delay = 0.1
+
+        pen.clear()
+        pen.write("Score:{} High Score:{}".format(score, high_score), align="center",font=SCORE_FONT)
+
+    if head.distance(food) < 20:
+        # move the food to a free grid cell
+        food.goto(*random_food_pos(get_occupied_positions()))
+    
+        # Add a segment
+        new_segment = turtle.Turtle()
+        new_segment.speed(0)
+        new_segment.shape("square")
+        new_segment.shapesize(stretch_wid=0.9,stretch_len=0.9)
+        new_segment.color("#E74A91")
+        new_segment.penup()
+        segments.append(new_segment)
+
+        # Shorten the delay
+        delay -= 0.001
+
+        #increase the score
+        score += 10
+
+        if score > high_score:
+            high_score = score
+        
+        pen.clear()
+        pen.write("Score:{} High Score:{}".format(score, high_score), align="center",font=SCORE_FONT)
+        
+
+    # move  the end segments first in reverse order
+    for index in range(len(segments)-1,0,-1):
+        x = segments[index-1].xcor()
+        y = segments[index-1].ycor()
+        segments[index].goto(x,y)
+
+    # move segment 0 to where the head is
+    if len(segments) > 0:
+        x = head.xcor()
+        y = head.ycor()
+        segments[0].goto(x,y)        
+
+
+    move()
+
+    # check for head collision with the body segments
+    for segment in segments:
+        if segment.distance(head) < 20 :
+            wn.update()
+            time.sleep(1)
+            head.goto(GRID_OFFSET, GRID_OFFSET)
+            head.direction = "stop"
+
+            # Hide the segments
+            for segment in segments:
+                segment.goto(1000,1000)
+        
+            # clear the segments list 
+            segments.clear()
+            
+            # Reset the Score 
+            score = 0
+
+            # Reset delay
+            delay = 0.1
+   
+            pen.clear()
+            pen.write("Score:{} High Score:{}".format(score, high_score), align="center",font=SCORE_FONT)
+
+      
+    time.sleep(delay)
+wn.mainloop()
